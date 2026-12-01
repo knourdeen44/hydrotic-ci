@@ -230,6 +230,13 @@ jobs:
           cp site/index.html site/_headers _site/
           cp -R mobile/build/web _site/app
           cp -R dashboard/dist _site/dashboard
+      - name: Vérification des secrets Cloudflare (aucune valeur affichée)
+        run: |
+          if [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then echo "Account ID : format correct"
+          else echo "::error::CLOUDFLARE_ACCOUNT_ID invalide (${#CLOUDFLARE_ACCOUNT_ID} caractères) : il faut les 32 caractères hexadécimaux du tableau de bord Cloudflare."; exit 1; fi
+          ok=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r .success)
+          [ "$ok" = "true" ] || ok=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" | jq -r .success)
+          if [ "$ok" = "true" ]; then echo "Jeton API : valide"; else echo "::error::CLOUDFLARE_API_TOKEN refusé par Cloudflare."; exit 1; fi
       - name: Publication Cloudflare Pages
         run: |
           npx --yes wrangler@4 pages project create hydrotic-ci --production-branch=main 2>/dev/null || true
