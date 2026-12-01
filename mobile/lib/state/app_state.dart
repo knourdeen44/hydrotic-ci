@@ -62,6 +62,8 @@ final confirmationsProvider = StateProvider<Map<String, OuiNonInconnu>>((ref) =>
 /// Signalements avec les réponses locales appliquées.
 final signalementsProvider = FutureProvider<List<Signalement>>((ref) async {
   final repo = ref.watch(reportRepositoryProvider);
+  // Mode réel : nouvelle liste (avec les distances) dès que la position GPS arrive.
+  if (modeApi) ref.watch(positionGpsProvider);
   final confirmations = ref.watch(confirmationsProvider);
   final signalements = await repo.signalements();
   // Mode réel : votes et réponses déjà à jour côté serveur.

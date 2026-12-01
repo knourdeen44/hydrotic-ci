@@ -114,18 +114,21 @@ class ApiAlertRepository implements AlertRepository {
 }
 
 class ApiReportRepository implements ReportRepository {
-  ApiReportRepository(this._api, this._position);
+  ApiReportRepository(this._api, this._position, this._positionConnue);
 
   final ApiClient _api;
   final LirePosition _position;
+
+  /// Position déjà obtenue, sans attendre le GPS (nulle tant qu'il n'a pas répondu).
+  final PositionGps? Function() _positionConnue;
 
   /// Au-delà, aucune demande de confirmation n'est faite à l'habitant.
   static const _rayonConfirmationM = 1000;
 
   @override
   Future<List<Signalement>> signalements() async {
-    // Sans attendre le GPS plus de 3 s : la distance n'est qu'un plus.
-    final gps = await _position().timeout(const Duration(seconds: 3), onTimeout: () => null);
+    // Sans attendre le GPS : la liste se recharge quand la position arrive (signalementsProvider).
+    final gps = _positionConnue();
     final requete = gps == null ? '' : '?lat=${gps.geo.lat}&lon=${gps.geo.lon}';
     return [for (final s in await _api.get('/api/signalements$requete') as List) _signalement(s as _Json)];
   }

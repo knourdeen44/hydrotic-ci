@@ -33,6 +33,9 @@ final accueilProvider = FutureProvider<AccueilDonnees>((ref) async {
   final zoneId = zoneActive != null && suivies.contains(zoneActive) ? zoneActive : suivies.first;
   final zone = (await zonesF).firstWhere((z) => z.id == zoneId);
   final principale = zoneId == citoyen.zonesSuivies.first;
+  // Lancées ensemble : en mode réel, chaque appel est une requête réseau.
+  final risqueF = risk.risqueZone(zoneId);
+  final pluieF = risk.pluie(zoneId);
   return (
     citoyen: citoyen,
     zonesSuivies: suivies,
@@ -44,7 +47,7 @@ final accueilProvider = FutureProvider<AccueilDonnees>((ref) async {
             ? zone.nom
             : '${zone.nom} · ${zone.commune}',
     niveaux: await niveauxF,
-    risque: await risk.risqueZone(zoneId),
-    pluie: await risk.pluie(zoneId),
+    risque: await risqueF,
+    pluie: await pluieF,
   );
 });

@@ -26,10 +26,12 @@ final carteProvider = FutureProvider<CarteDonnees>((ref) async {
   final risk = ref.watch(riskRepositoryProvider);
 
   final zones = await zonesF;
+  // Risque de chaque quartier demandé en parallèle (une requête réseau par quartier en mode réel).
+  final risques = await Future.wait([for (final z in zones) risk.risqueZone(z.id)]);
   return (
     citoyen: await citoyenF,
     zones: zones,
-    niveauxAujourdhui: {for (final z in zones) z.id: (await risk.risqueZone(z.id)).aujourdhui},
+    niveauxAujourdhui: {for (final (i, z) in zones.indexed) z.id: risques[i].aujourdhui},
     // Signalements indisponibles (réseau, connexion) : la carte s'affiche quand même.
     signalements: await signalementsF.catchError((Object _) => <Signalement>[]),
     positionVous: await positionF,

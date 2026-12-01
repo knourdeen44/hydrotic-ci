@@ -32,7 +32,11 @@ final alertRepositoryProvider = Provider<AlertRepository>((ref) {
 });
 
 final reportRepositoryProvider = Provider<ReportRepository>((ref) => modeApi
-    ? ApiReportRepository(ref.watch(apiClientProvider), () => ref.read(positionGpsProvider.future))
+    ? ApiReportRepository(
+        ref.watch(apiClientProvider),
+        () => ref.read(positionGpsProvider.future),
+        () => ref.read(positionGpsProvider).valueOrNull,
+      )
     : MockReportRepository(ref.watch(fixtureLoaderProvider)));
 
 final sosRepositoryProvider = Provider<SosRepository>((ref) {
