@@ -117,7 +117,11 @@ jobs:
         working-directory: mobile
         # CanvasKit servi avec l'application (sinon chargé depuis www.gstatic.com).
         # Mode réel : API Hydrotic (connexion Clerk chargée par web/index.html).
-        run: flutter build web --release --no-web-resources-cdn --base-href $BASE/app/ --dart-define=API_URL=https://hydrotic-ci-api.vercel.app
+        # --wasm : moteur skwasm (plus léger que canvaskit) pour les navigateurs récents, repli
+        # automatique sur JavaScript + canvaskit ailleurs ; -O4 : code le plus compact.
+        run: |
+          flutter build web --release --wasm -O4 --no-web-resources-cdn --base-href $BASE/app/ --dart-define=API_URL=https://hydrotic-ci-api.vercel.app
+          du -h build/web/main.dart.js build/web/main.dart.wasm build/web/canvaskit/*.wasm build/web/canvaskit/*/*.wasm 2>/dev/null || true
 
       - name: Assemblage du site
         run: |
