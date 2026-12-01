@@ -1,0 +1,10 @@
+# Cloudflare Pages : durée de cache par type de fichier (ignoré par GitHub Pages).
+# Tableau de bord : noms de fichiers avec empreinte (Vite), jamais modifiés.
+/dashboard/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+# Moteur graphique Flutter : ne change qu'avec la version de Flutter (figée en CI).
+/app/canvaskit/*
+  Cache-Control: public, max-age=604800
+# Polices et images de l'application.
+/app/assets/*
+  Cache-Control: public, max-age=86400

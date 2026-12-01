@@ -32,7 +32,7 @@ def cle_publique(jeton: str):
 
 
 # Application citoyenne et tableau de bord publiés, et serveurs de développement.
-ORIGINES_PAR_DEFAUT = "https://knourdeen44.github.io,http://localhost:5173,http://localhost:4173"
+ORIGINES_PAR_DEFAUT = "https://hydrotic-ci.pages.dev,https://knourdeen44.github.io,http://localhost:5173,http://localhost:4173"
 
 
 def origines_autorisees() -> list[str]:
