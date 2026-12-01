@@ -1,0 +1,55 @@
+name: Collecte et IA
+
+# Toutes les heures : pluie et débit (Open-Meteo, GloFAS), puis prévision à 6 h avec Chronos-Bolt
+# (Hugging Face) et probabilités du modèle entraîné. Chaque lundi : nouvel entraînement du modèle.
+on:
+  schedule:
+    - cron: "7 * * * *"
+    - cron: "40 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      entrainer:
+        description: Entraîner le modèle (Random Forest contre régression logistique)
+        type: boolean
+        default: false
+
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collecte:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Collecte (Open-Meteo, GloFAS)
+        run: uv sync --frozen && uv run python -m hydrotic_api.collecte
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/outils/requirements-ia.txt
+      - name: Modèle Hugging Face en cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-chronos-bolt-small
+      - name: Dépendances IA (torch processeur, Chronos, scikit-learn)
+        run: |
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet -r outils/requirements-ia.txt
+      - name: Entraînement du modèle (lundi ou à la demande)
+        if: github.event.schedule == '40 3 * * 1' || inputs.entrainer
+        run: python outils/entrainer.py
+      - name: Prévision à 6 h (Chronos-Bolt) et probabilités du modèle
+        run: python outils/prevoir_chronos.py

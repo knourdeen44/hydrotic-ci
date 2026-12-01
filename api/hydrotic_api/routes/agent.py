@@ -4,7 +4,7 @@ from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..db import get_db
 from ..utilisateurs import exiger_agent, nom_affiche
@@ -77,4 +77,65 @@ def tableau(agent: dict = Depends(exiger_agent), db: psycopg.Connection = Depend
         # Taux de remise des alertes : connu quand l'envoi réel existera (phase 3).
         "alertesDelivrees": None,
         "badges": {"alertes": attente, "sos": sos["non_pris"]},
+    }
+
+
+# Étiquettes d'inondation (entraînement du modèle) ---------------------------------------------
+
+class Evenement(BaseModel):
+    zoneId: str
+    jour: date
+    inondation: bool = True
+    description: str | None = Field(default=None, max_length=300)
+    source: Literal["agent", "presse", "onpc"] = "agent"
+
+
+def _evenement(e: dict) -> dict:
+    return {"id": e["id"], "zoneId": e["zone_id"], "jour": e["jour"].isoformat(), "inondation": e["inondation"],
+            "description": e["description"], "source": e["source"]}
+
+
+@routeur.get("/evenements")
+def evenements(agent: dict = Depends(exiger_agent), db: psycopg.Connection = Depends(get_db)) -> list[dict]:
+    """Inondations connues (étiquettes), les plus récentes d'abord."""
+    lignes = db.execute(
+        "SELECT id, zone_id, jour, inondation, description, source FROM evenement ORDER BY jour DESC, zone_id"
+    ).fetchall()
+    return [_evenement(e) for e in lignes]
+
+
+@routeur.post("/evenements", status_code=201)
+def ajouter_evenement(corps: Evenement, agent: dict = Depends(exiger_agent),
+                      db: psycopg.Connection = Depends(get_db)) -> dict:
+    """Ajoute (ou corrige) une inondation passée : une par zone, jour et source."""
+    if db.execute("SELECT 1 FROM zone WHERE id = %s", (corps.zoneId,)).fetchone() is None:
+        raise HTTPException(404, "Zone inconnue")
+    e = db.execute(
+        """INSERT INTO evenement (zone_id, jour, inondation, description, source, saisi_par)
+           VALUES (%s, %s, %s, %s, %s, %s)
+           ON CONFLICT (zone_id, jour, source) DO UPDATE SET inondation = EXCLUDED.inondation,
+             description = EXCLUDED.description, saisi_par = EXCLUDED.saisi_par
+           RETURNING id, zone_id, jour, inondation, description, source""",
+        (corps.zoneId, corps.jour, corps.inondation, corps.description, corps.source, agent["id"]),
+    ).fetchone()
+    db.commit()
+    return _evenement(e)
+
+
+# Supervision (D8) -----------------------------------------------------------------------------
+
+@routeur.get("/supervision")
+def supervision(agent: dict = Depends(exiger_agent), db: psycopg.Connection = Depends(get_db)) -> dict:
+    """Dernière exécution de chaque tâche planifiée, modèle en service, nombre d'étiquettes."""
+    taches = db.execute(
+        """SELECT DISTINCT ON (tache) tache, fin, statut, detail FROM collecte ORDER BY tache, debut DESC"""
+    ).fetchall()
+    modele = db.execute("SELECT version, type, metriques, cree_le FROM modele ORDER BY cree_le DESC LIMIT 1").fetchone()
+    etiquettes = db.execute("SELECT count(*) FILTER (WHERE inondation) AS n FROM evenement").fetchone()["n"]
+    return {
+        "taches": {t["tache"]: {"fin": t["fin"].isoformat(), "statut": t["statut"], "detail": t["detail"]}
+                   for t in taches},
+        "modele": modele and {"version": modele["version"], "type": modele["type"],
+                              "metriques": modele["metriques"], "creeLe": modele["cree_le"].isoformat()},
+        "etiquettes": etiquettes,
     }

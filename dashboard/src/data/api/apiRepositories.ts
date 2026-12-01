@@ -129,19 +129,26 @@ export function createApiRepositories(): Repositories {
     },
     dashboard: {
       supervision: async () => {
-        const [sante, pluie, risque] = await Promise.allSettled([
+        type Tache = { fin: string; statut: string; detail: string }
+        const [sante, sup] = await Promise.allSettled([
           api<{ statut: string; zones: number }>('/api/sante'),
-          api<{ source: string; majLe: string }>('/api/zones/treichville/pluie'),
-          api<{ sources: { calcul: { version: string } | null } }>('/api/zones/treichville/risque'),
+          api<{ taches: Record<string, Tache>; etiquettes: number
+            modele: { version: string; metriques: { candidats: Record<string, { rappel: number }> } } | null }>(
+            '/api/agent/supervision'),
         ])
-        const calcul = risque.status === 'fulfilled' ? risque.value.sources.calcul : null
+        const taches = sup.status === 'fulfilled' ? sup.value.taches : {}
+        const etat = (service: string, t: Tache | undefined, absente: string) =>
+          t ? { service, etat: fr.tache(t.statut, depuis(t.fin), t.detail), ok: t.statut === 'ok' }
+            : { service, etat: absente, ok: false }
+        const modele = sup.status === 'fulfilled' ? sup.value.modele : null
         return [
-          pluie.status === 'fulfilled'
-            ? { service: fr.supervision[0], etat: fr.collecteOk(pluie.value.source, depuis(pluie.value.majLe)), ok: true }
-            : { service: fr.supervision[0], etat: fr.collectePanne, ok: false },
-          calcul
-            ? { service: fr.supervision[1], etat: fr.modeleOk(calcul.version), ok: true }
-            : { service: fr.supervision[1], etat: fr.modelePanne, ok: false },
+          etat(fr.supervision[0], taches.pluie, fr.collectePanne),
+          etat(fr.debitGlofas, taches.debit, fr.collectePanne),
+          etat(fr.chronos, taches.chronos, fr.chronosAttente),
+          modele
+            ? { service: fr.supervision[1], etat: fr.modeleEntraine(modele.version), ok: true }
+            : { service: fr.supervision[1],
+                etat: fr.modeleSeuils(sup.status === 'fulfilled' ? sup.value.etiquettes : 0), ok: true },
           { service: fr.supervision[2], etat: fr.envoiAVenir, ok: false },
           sante.status === 'fulfilled'
             ? { service: fr.serveur, etat: fr.serveurOk(sante.value.zones), ok: true }

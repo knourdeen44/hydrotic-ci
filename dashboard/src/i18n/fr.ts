@@ -98,10 +98,15 @@ export const fr = {
   ] as const,
   supervision: ['Collecte des données', 'Modèle de prévision', 'Envoi des alertes'],
   nonConnecte: 'Non connecté (phase 1)',
-  collecteOk: (source: string, il: string) => `${source} · dernière collecte il y a ${il}`,
+  tache: (statut: string, il: string, detail: string) =>
+    `${statut === 'ok' ? 'OK' : statut === 'partiel' ? 'Partiel' : 'En erreur'} il y a ${il} · ${detail}`,
+  debitGlofas: 'Débit des cours d’eau (GloFAS)',
+  chronos: 'IA Chronos-Bolt (Hugging Face)',
+  chronosAttente: 'En attente de la première prévision à 6 h',
   collectePanne: 'Pluie indisponible (Open-Meteo et copie locale)',
-  modeleOk: (version: string) => `Moteur à seuils actif (${version}) : pluie, agents et terrain`,
-  modelePanne: 'Prévision calculée indisponible : niveaux des agents et du terrain seulement',
+  modeleEntraine: (version: string) => `Modèle entraîné en service : ${version}`,
+  modeleSeuils: (etiquettes: number) =>
+    `Seuils (seuils-v1) en attendant le modèle : ${etiquettes} jour(s) d’inondation étiqueté(s), 10 nécessaires`,
   envoiAVenir: 'Pas encore branché : notifications push et e-mail à venir',
   serveur: 'Serveur et base de données',
   serveurOk: (zones: number) => `En ligne · ${zones} quartiers`,
